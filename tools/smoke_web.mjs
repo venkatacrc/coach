@@ -244,7 +244,7 @@ check('suggested goal added', (await js(`document.querySelectorAll('.goal').leng
 await js(`document.querySelector('.goal .milestone input').click(); true`);
 await sleep(100);
 check('milestone ticked', await js(`Object.values(JSON.parse(localStorage.getItem('coach.state')).goals)[0].milestones[0].done === true`));
-check('rhythm and apps render', (await js(`document.querySelectorAll('.rhythm-row').length`)) > 5 && (await js(`document.querySelectorAll('.app-row').length`)) === 14);
+check('rhythm and apps render', (await js(`document.querySelectorAll('.rhythm-row').length`)) > 5 && (await js(`document.querySelectorAll('.app-row').length`)) === JSON.parse(readFileSync(join(ROOT, 'web', 'content.json'), 'utf8')).apps.length);
 await shot('08-plan');
 
 // Drawer: rename a family member and check it reaches the plan.
