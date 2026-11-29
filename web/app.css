@@ -672,3 +672,5 @@ select.compact { width: auto; max-width: 48%; min-height: 36px; font-size: 0.88r
 @media (min-width: 700px) {
     main { padding: 8px 16px 28px; }
 }
+.start-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
+.start-row input { width: auto; }

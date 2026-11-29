@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var nav: Nav
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         NavigationSplitView {
@@ -49,6 +50,10 @@ struct ContentView: View {
                     .help("Back to today (⌘T)")
                 Button { nav.date = Day.add(nav.date, step) } label: { Image(systemName: "chevron.right") }
             }
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Button { MiniMode.enter(open: openWindow) } label: { Image(systemName: "pip.enter") }
+                .help("Mini window: a small pill that stays on top (⌘⇧M)")
         }
     }
 

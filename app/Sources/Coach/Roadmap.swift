@@ -75,6 +75,9 @@ struct RoadmapProgress {
     let tookDays: Int
     let hoursPlanned: Int
     let hoursSpent: Double
+    let start: Date
+    /// Set while the roadmap's first week is still ahead.
+    let startsOn: Date?
 }
 
 extension Coach {
@@ -127,7 +130,8 @@ extension Coach {
         if let current {
             leftWeeks += max(1, current.weeks - max(0, Int(floor(Double(days(since, monKey)) / 7)))) - current.weeks
         }
-        let finish = left.isEmpty ? nil : Day.add(sun, 7 * (leftWeeks - (thisWeek.isEmpty ? 1 : 0)))
+        let lastSun = start > mon ? Day.add(start, 6) : sun
+        let finish = left.isEmpty ? nil : Day.add(lastSun, 7 * (leftWeeks - (thisWeek.isEmpty ? 1 : 0)))
         let planned = Day.add(start, 7 * sumWeeks(active) - 1)
         let weekSeconds = 7.0 * 86400
         let pastWeeks = Int((mon.timeIntervalSince(start) / weekSeconds).rounded())
@@ -135,7 +139,7 @@ extension Coach {
         let pace = pastWeeks >= 4 ? Double(sumWeeks(inRun.filter { $0.doneOn! < monKey })) / Double(pastWeeks) : nil
         var paceFinish: Date?
         if let pace, pace > 0, pace < 0.95, !left.isEmpty {
-            paceFinish = Day.add(sun, 7 * Int((Double(leftWeeks) / pace).rounded(.up)))
+            paceFinish = Day.add(lastSun, 7 * Int((Double(leftWeeks) / pace).rounded(.up)))
         }
         let timed = done.filter { took[$0.id] != nil }
         let logged = done.filter { $0.hours != nil }
@@ -150,7 +154,8 @@ extension Coach {
             plannedDays: sumWeeks(timed) * 7,
             tookDays: timed.reduce(0) { $0 + (took[$1.id] ?? 0) },
             hoursPlanned: sumWeeks(logged) * hoursPerWeek,
-            hoursSpent: logged.reduce(0) { $0 + ($1.hours ?? 0) })
+            hoursSpent: logged.reduce(0) { $0 + ($1.hours ?? 0) },
+            start: start, startsOn: start > Day.start(today) ? start : nil)
     }
 
     /// What happened on the roadmap in the week starting `mon`, and the step that carried on after it.
@@ -288,7 +293,7 @@ struct RoadmapCard: View {
                 Text(s.step.title).font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                 (Text("Done when: ").bold() + Text(s.step.doneWhen))
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Text("⏱ \(p.elapsed > 0 ? "Day \(p.elapsed) on this step" : "Starts now") · planned \(plural(s.weeks, "week"))\(s.pomo.map { " · \($0.line)" } ?? "")")
+                Text("⏱ \(p.startsOn.map { "Starts \(Day.format($0, "EEEMMMd"))" } ?? (p.elapsed > 0 ? "Day \(p.elapsed) on this step" : "Starts now")) · planned \(plural(s.weeks, "week"))\(s.pomo.map { " · \($0.line)" } ?? "")")
                     .font(.caption).foregroundStyle(p.elapsed > s.weeks * 7 ? Color.orange : .secondary)
                 StepTools(coach: c, step: s)
                 HStack {
@@ -323,6 +328,13 @@ struct RoadmapList: View {
                 Text("\(r.goal). \(r.hours) One step at a time, planned at a week each unless you change it; a missed week carries the step over and the finish date moves with it.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 RoadmapStatus(p: p)
+                HStack {
+                    DatePicker("Start week", selection: Binding(
+                        get: { p.start },
+                        set: { d in store.editRoadmap { $0.started = Day.key(Day.monday(d)) } }), displayedComponents: .date)
+                        .fixedSize()
+                    Text("Any day picks its Monday. Move it if you start later.").font(.caption).foregroundStyle(.secondary)
+                }
                 ForEach(r.phases) { ph in
                     let list = steps.filter { $0.step.phase == ph.id }
                     let act = list.filter { !$0.skipped }

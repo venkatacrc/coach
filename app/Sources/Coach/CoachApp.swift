@@ -48,6 +48,7 @@ final class Nav: ObservableObject {
     @Published var openPhases: Set<String>?
     @Published var editingGoalIsNew = false
     @Published var editingBlock: BlockRef?
+    @Published var isMini = false
 
     var isToday: Bool { Day.key(date) == Day.key(Date()) }
 
@@ -77,6 +78,7 @@ struct CoachMain: App {
                 .task { if notifyBlocks, let coach = store.coach { Notifier.schedule(coach) } }
                 .task { store.refreshPomo() }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in store.refreshPomo() }
+                .modifier(MainWindowWatcher())
         }
         .commands {
             CommandGroup(after: .newItem) {
@@ -86,6 +88,9 @@ struct CoachMain: App {
                     .keyboardShortcut("e", modifiers: [.command, .shift])
                 Divider()
                 Button("Erase All Data…") { store.reset() }
+            }
+            CommandGroup(after: .windowArrangement) {
+                MiniToggle().environmentObject(nav)
             }
             CommandMenu("Go") {
                 ForEach(Array(Nav.Section.allCases.enumerated()), id: \.offset) { i, s in
@@ -101,6 +106,15 @@ struct CoachMain: App {
                     .keyboardShortcut("t")
             }
         }
+
+        Window("Coach Mini", id: "mini") {
+            MiniView()
+                .environmentObject(store)
+                .environmentObject(nav)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+        .defaultPosition(.topTrailing)
 
         MenuBarExtra {
             MenuBarView()

@@ -597,7 +597,8 @@ function roadmapProgress() {
 
     let leftWeeks = sumWeeks(left);
     if (current) leftWeeks += Math.max(1, current.weeks - Math.max(0, Math.floor(daysBetween(since, keyOf(mon)) / 7))) - current.weeks;
-    const finish = left.length ? addDays(sun, 7 * (leftWeeks - (thisWeek.length ? 0 : 1))) : null;
+    const lastSun = start > mon ? addDays(start, 6) : sun;
+    const finish = left.length ? addDays(lastSun, 7 * (leftWeeks - (thisWeek.length ? 0 : 1))) : null;
     const planned = addDays(start, 7 * sumWeeks(active) - 1);
     const pastWeeks = Math.round((mon - start) / WEEK_MS);
     const inRun = done.filter((s) => s.doneOn >= startKey);
@@ -605,13 +606,14 @@ function roadmapProgress() {
     const timed = done.filter((s) => took[s.id] != null);
     const logged = done.filter((s) => s.hours != null);
     return {
-        active, done, thisWeek, current, finish, took, elapsed,
+        active, done, thisWeek, current, finish, took, elapsed, startKey,
+        startsOn: start > today ? start : null,
         remaining: left.length,
         slip: finish ? Math.round((finish - planned) / WEEK_MS) : 0,
         weeks: pastWeeks + 1,
         hits: new Set(inRun.map((s) => isoWeek(fromKey(s.doneOn)))).size,
         pace,
-        paceFinish: pace && pace < 0.95 && left.length ? addDays(sun, 7 * Math.ceil(leftWeeks / pace)) : null,
+        paceFinish: pace && pace < 0.95 && left.length ? addDays(lastSun, 7 * Math.ceil(leftWeeks / pace)) : null,
         plannedDays: sumWeeks(timed) * 7,
         tookDays: timed.reduce((n, s) => n + took[s.id], 0),
         hoursPlanned: sumWeeks(logged) * hoursPerWeek(),
@@ -667,7 +669,7 @@ function renderRoadmapCard(d) {
             h('p', { class: 'goal-text' }, s.title),
             h('p', { class: 'muted small' }, h('strong', {}, 'Done when: '), s.doneWhen),
             h('p', { class: 'muted small' + (p.elapsed > s.weeks * 7 ? ' over' : '') },
-                `⏱ ${p.elapsed > 0 ? `Day ${p.elapsed} on this step` : 'Starts now'} · planned ${plural(s.weeks, 'week')}`,
+                `⏱ ${p.startsOn ? `Starts ${p.startsOn.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}` : p.elapsed > 0 ? `Day ${p.elapsed} on this step` : 'Starts now'} · planned ${plural(s.weeks, 'week')}`,
                 s.pomo && ` · ${pomoLine(s.pomo)}`),
             h('div', { class: 'extras' }, pomoLink(s), s.apps.map((id) => appChip(appById[id]))),
             h('div', { class: 'row-buttons' },
@@ -761,6 +763,16 @@ function renderRoadmap() {
         h('h3', {}, `🎯 Roadmap: ${content.roadmap.title}`),
         h('p', { class: 'muted' }, `${content.roadmap.goal}. ${content.roadmap.hours} One step at a time, planned at a week each unless you change it; a missed week carries the step over and the finish date moves with it.`),
         roadmapStatus(p),
+        h('label', { class: 'muted small start-row' }, 'Start week ',
+            h('input', {
+                type: 'date', class: 'line compact', value: p.startKey,
+                onchange: (e) => {
+                    if (!e.target.value) return;
+                    editRoadmap((r) => { r.started = keyOf(mondayOf(fromKey(e.target.value))); });
+                    render();
+                },
+            }),
+            ' Any day picks its Monday. Move it if you start later.'),
         content.roadmap.phases.map((ph) => {
             const list = steps.filter((s) => s.phase === ph.id);
             const act = list.filter((s) => !s.skipped);

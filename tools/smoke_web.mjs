@@ -153,6 +153,17 @@ await waitFor(`!!document.querySelector('.week-goal .goal-text')`);
 check('pomodoros count as hours on the step', await js(`document.querySelector('.week-goal').innerText.includes('🍅 3 pomodoros, 1.5 h') && roadmapProgress().current.hours === 1.5`));
 await js(`document.querySelector('.week-goal').scrollIntoView(); true`);
 await shot('01d-week-goal-pomo');
+check('a start week still ahead counts from that Monday', await js(`(() => {
+    const saved = JSON.stringify(state.roadmap), next = addDays(mondayOf(new Date()), 7);
+    state.roadmap = { ...state.roadmap, started: keyOf(next), done: {}, edits: {}, skipped: {}, hours: {} };
+    render();
+    const p = roadmapProgress();
+    const ok = p.slip === 0 && !!p.startsOn && document.querySelector('.week-goal').innerText.includes('Starts ')
+        && Math.round((p.finish - addDays(next, 6)) / WEEK_MS) === sumWeeks(p.active) - 1;
+    state.roadmap = JSON.parse(saved);
+    render();
+    return ok;
+})()`));
 
 // Seed a week where sleep was missed, then reload: the coach should say so.
 await js(`(() => {
@@ -292,6 +303,7 @@ const saved = await js(`(() => {
 })()`);
 check('block edit saved', saved.title === 'My morning' && saved.start === '04:40' && saved.step === 'Walk around the block' && saved.app && saved.row.startsWith('My morning'), JSON.stringify(saved));
 await tab('today');
+await js(`setViewDate(addDays(mondayOf(new Date()), 7)); render(); true`);
 await js(`document.querySelectorAll('.block-head').forEach((b) => { if (!b.parentElement.classList.contains('open')) b.click(); }); true`);
 await sleep(150);
 check('edited block shows on Today', await js(`document.querySelector('#view').innerText.includes('Walk around the block') && document.querySelector('#view').innerText.includes('My morning')`));
