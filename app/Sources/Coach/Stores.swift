@@ -19,6 +19,7 @@ final class Store: ObservableObject {
 
     static var stateURL: URL { AppFolder.url.appendingPathComponent("state.json") }
     private var saveTask: DispatchWorkItem?
+    private var notifyTimer: Timer?
 
     init() {
         loadContent()
@@ -29,6 +30,20 @@ final class Store: ObservableObject {
                 errorMessage = "Could not read state.json: \(error.localizedDescription)"
             }
         }
+        keepRemindersScheduled()
+    }
+
+    /// Block reminders only reach a few days ahead, so top them up every hour and after the Mac wakes.
+    private func keepRemindersScheduled() {
+        let refresh: @Sendable () -> Void = { [weak self] in Task { @MainActor in self?.scheduleReminders() } }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in refresh() }
+        notifyTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in refresh() }
+        scheduleReminders()
+    }
+
+    func scheduleReminders() {
+        guard UserDefaults.standard.bool(forKey: "notifyBlocks"), let coach else { return }
+        Notifier.schedule(coach)
     }
 
     var coach: Coach? { content.map { Coach(content: $0, state: state, pomo: pomo) } }
@@ -109,6 +124,7 @@ final class Store: ObservableObject {
         c.updated = nowMillis
         state.custom = c
         scheduleSave()
+        scheduleReminders()
     }
 
     func setHabit(_ id: String, off: Bool? = nil, target: Int?? = nil) {

@@ -67,7 +67,6 @@ struct CoachMain: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = Store()
     @StateObject private var nav = Nav()
-    @AppStorage("notifyBlocks") private var notifyBlocks = false
 
     var body: some Scene {
         WindowGroup("Coach", id: "main") {
@@ -75,7 +74,6 @@ struct CoachMain: App {
                 .environmentObject(store)
                 .environmentObject(nav)
                 .frame(minWidth: 940, minHeight: 640)
-                .task { if notifyBlocks, let coach = store.coach { Notifier.schedule(coach) } }
                 .task { store.refreshPomo() }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in store.refreshPomo() }
                 .modifier(MainWindowWatcher())
@@ -127,20 +125,23 @@ struct CoachMain: App {
     }
 }
 
-/// Reminders at the start of each block over the next two days. Needs the bundled .app;
+/// Reminders at the start of each block over the next six days. Needs the bundled .app;
 /// `swift run` has no bundle identifier, and the notification center refuses to start without one.
 enum Notifier {
     static var available: Bool { Bundle.main.bundleIdentifier != nil }
+    /// macOS keeps at most 64 pending notifications per app.
+    static let maxPending = 60
 
     @MainActor
     static func schedule(_ coach: Coach) {
         guard available else { return }
         var requests: [UNNotificationRequest] = []
         let now = Date()
-        for offset in 0...1 {
-            let day = Day.add(now, offset)
+        for offset in 0...5 {
+            let day = Day.start(Day.add(now, offset))
             for b in coach.blocks(for: day) where !b.steps.isEmpty {
-                guard let fire = Day.cal.date(byAdding: .minute, value: b.start, to: day), fire > now else { continue }
+                guard let fire = Day.cal.date(bySettingHour: b.start / 60, minute: b.start % 60, second: 0, of: day),
+                      fire > now else { continue }
                 let content = UNMutableNotificationContent()
                 content.title = "\(Day.clock(b.start)) · \(b.title)"
                 content.body = b.steps.first(where: { $0.habit != nil })?.text ?? b.why ?? ""
@@ -154,7 +155,7 @@ enum Notifier {
             guard granted else { return }
             let center = UNUserNotificationCenter.current()
             center.removeAllPendingNotificationRequests()
-            requests.forEach { center.add($0) }
+            requests.prefix(maxPending).forEach { center.add($0) }
         }
     }
 
