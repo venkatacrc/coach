@@ -186,7 +186,7 @@ await shot('02-today-coach');
 
 // Grow: open a track, a lesson, mark it done, write a note.
 await tab('grow');
-check('grow lists 5 tracks', (await js(`document.querySelectorAll('.track').length`)) === 5);
+check('grow lists 6 tracks', (await js(`document.querySelectorAll('.track').length`)) === 6);
 await click('.track .up-next');
 await sleep(150);
 check('lesson dialog opens', await js(`document.querySelector('#lesson-dialog').open && document.querySelector('#lesson-dialog h2').textContent.length > 0`));

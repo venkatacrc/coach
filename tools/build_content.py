@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CONTENT = ROOT / 'content'
-TRACK_ORDER = ['lead', 'staff', 'career', 'gig', 'life']
+TRACK_ORDER = ['lead', 'staff', 'career', 'law', 'gig', 'life']
 WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 OUTPUTS = [ROOT / 'web' / 'content.json', ROOT / 'app' / 'Sources' / 'Coach' / 'Resources' / 'content.json']
 
