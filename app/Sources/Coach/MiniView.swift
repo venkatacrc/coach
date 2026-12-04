@@ -79,7 +79,7 @@ struct MiniView: View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             if let coach = store.coach { pill(coach, at: context.date) }
         }
-        .frame(width: 360, height: 60)
+        .frame(width: 140, height: 40)
         .background(WindowAccessor(configure: setUp))
         .onAppear { nav.isMini = true }
         .onDisappear { nav.isMini = false }
@@ -95,45 +95,50 @@ struct MiniView: View {
         let goal = coach.roadmapProgress(today: date).current
         let onRoadmap = block?.steps.contains { $0.roadmap == .session } ?? false
         let color = block.map { coach.color($0.area) } ?? .teal
-        let detail = onRoadmap ? goal.map { "🎯 \($0.step.title)" } ?? "🎉 Roadmap complete"
+        let detail = onRoadmap ? goal.map { "\u{1F3AF} \($0.step.title)" } ?? "\u{1F389} Roadmap complete"
             : open?.text ?? block?.steps.first?.text ?? block?.why ?? "Sleep well."
+        let label = block == nil ? "DONE" : current == nil ? "NEXT" : "NOW"
+        let title = block?.title ?? "Day complete"
+        let time = block.map { current == nil ? "Next \(Day.clock($0.start))" : "\(Self.short($0.end - now)) left" } ?? "All done"
+        // Sized to match Simple Pomo's mini timer pill; the full detail lives in the hover tooltip.
         return HStack(spacing: 0) {
-            Rectangle().fill(color).frame(width: 5)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(block == nil ? "DONE" : current == nil ? "NEXT" : "NOW").font(.caption2.bold()).opacity(0.75)
-                    Text(block?.title ?? "Day complete").font(.callout.bold()).lineLimit(1)
-                    Spacer(minLength: 4)
-                    if let b = block {
-                        Text(current == nil ? Day.clock(b.start) : "\(Day.duration(b.end - now)) left")
-                            .font(.caption).monospacedDigit().opacity(0.75)
-                    }
-                }
-                Text(coach.fill(detail)).font(.caption).lineLimit(1).opacity(0.9)
-            }
-            .padding(.leading, 10)
-            .contentShape(Rectangle())
-            .onTapGesture(count: 2) { expand() }
+            Rectangle().fill(color).frame(width: 4)
             HStack(spacing: 5) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).font(.system(size: 9, weight: .semibold)).lineLimit(1).opacity(0.8)
+                    Text(time).font(.system(size: 13, weight: .bold, design: .rounded))
+                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) { expand() }
+                .help("\(label): \(title)\n\(coach.fill(detail))")
                 if let s = open {
-                    round("Tick: \(coach.fill(s.text))") { store.toggleStep(s.key, day: key) } label: { Image(systemName: "checkmark") }
+                    round("Tick: \(coach.fill(s.text))", primary: true) { store.toggleStep(s.key, day: key) } label: { Image(systemName: "checkmark") }
                 }
                 if onRoadmap, let g = goal, coach.app("simple_pomo") != nil {
-                    round("Focus in Simple Pomo") { store.focusInPomo(g, perWeek: coach.hoursPerWeek) } label: { Text("🍅") }
+                    round("Focus in Simple Pomo") { store.focusInPomo(g, perWeek: coach.hoursPerWeek) } label: { Text("\u{1F345}") }
                 }
                 round("Back to the full window (⌘⇧M)") { expand() } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
             }
             .padding(.horizontal, 8)
+            .padding(.vertical, 4)
         }
         .foregroundStyle(.white)
-        .background(LinearGradient(colors: [color.opacity(0.95), Color.black.opacity(0.85)], startPoint: .leading, endPoint: .trailing))
+        .background(LinearGradient(colors: [color.opacity(0.96), Color.black.opacity(0.88)], startPoint: .leading, endPoint: .trailing))
     }
 
-    private func round<L: View>(_ help: String, _ action: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View {
+    /// Compact duration for the tiny pill: "42m", "2h", "1h20m".
+    private static func short(_ m: Int) -> String {
+        m < 60 ? "\(m)m" : m % 60 == 0 ? "\(m / 60)h" : "\(m / 60)h\(m % 60)m"
+    }
+
+    /// Circular pill button, sized like Simple Pomo's: the primary action is a touch larger.
+    private func round<L: View>(_ help: String, primary: Bool = false, _ action: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View {
         Button(action: action) {
-            label().font(.system(size: 11, weight: .bold))
-                .frame(width: 24, height: 24)
-                .background(Circle().fill(Color.white.opacity(0.2)))
+            label().font(.system(size: primary ? 9 : 8, weight: .bold))
+                .frame(width: primary ? 18 : 16, height: primary ? 18 : 16)
+                .background(Circle().fill(Color.white.opacity(primary ? 0.24 : 0.16)))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -155,7 +160,7 @@ struct MiniView: View {
         w.collectionBehavior.insert([.canJoinAllSpaces, .fullScreenAuxiliary])
         for b in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { w.standardWindowButton(b)?.isHidden = true }
         w.contentView?.wantsLayer = true
-        w.contentView?.layer?.cornerRadius = 12
+        w.contentView?.layer?.cornerRadius = 10
         w.contentView?.layer?.masksToBounds = true
     }
 }
